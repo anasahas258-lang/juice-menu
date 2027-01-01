@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>منيو العصائر</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+:root{--bg:#f1f8ee;--card:#fff;--ink:#16351f;--leaf:#1f7a43;--mango:#ffb627;--guava:#e8436b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.6 "Baloo Bhaijaan 2",Tahoma,sans-serif}
+main{max-width:560px;margin:auto;padding:16px}
+h1,h2{font-weight:800;margin:0 0 10px}
+section,.shop{background:var(--card);border-radius:14px;padding:16px;margin-bottom:14px}
+input,button{font:inherit;border-radius:8px;padding:9px 12px;border:1px solid #b9cdb9}
+input{width:100%;margin-bottom:8px;background:#fff;color:var(--ink)}
+button{background:var(--leaf);color:#fff;border:0;cursor:pointer;margin:2px}
+button.del{background:none;color:var(--guava);padding:2px 8px}
+.item{display:flex;align-items:baseline;gap:8px;padding:6px 0}
+.item i{flex:1;border-bottom:2px dotted #b9cdb9}
+.item b{color:var(--leaf);white-space:nowrap}
+.qr{text-align:center}.qr img{width:220px;max-width:100%}
+small{display:block;opacity:.75}
+#menu header{background:var(--mango);border-radius:0 0 40% 40%/0 0 30px 30px;padding:28px 16px;text-align:center}
+#menu h1{font-size:2rem;margin:0}
+[hidden]{display:none!important}
+.item img,.ph{width:64px;height:64px;border-radius:14px;object-fit:cover;align-self:center;background:#ffe9b8}
+.item{align-items:center}
+#menu{min-height:100vh;background:#ffc94a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cg fill='none' stroke='%23fff' stroke-width='3' opacity='.45'%3E%3Ccircle cx='40' cy='40' r='24'/%3E%3Cpath d='M16 40h48M40 16v48M23 23l34 34M57 23L23 57'/%3E%3Ccircle cx='120' cy='120' r='15'/%3E%3Cpath d='M105 120h30M120 105v30'/%3E%3C/g%3E%3C/svg%3E")}
+#menu header{background:var(--leaf);color:#fff}
+#menu section{background:none;padding:0}
+#menu .item{background:#fff;border-radius:18px;padding:10px 12px;margin-bottom:10px}
+textarea{width:100%;font:inherit;border-radius:8px;border:1px solid #b9cdb9;padding:9px 12px}
+h3{margin:14px 0 6px;font-weight:800}
+.cover{height:200px;overflow:hidden}.cover img{width:100%;height:100%;object-fit:cover;animation:zoom 9s ease-in-out infinite alternate}
+@keyframes zoom{to{transform:scale(1.15)}}
+.ticker{background:var(--guava);color:#fff;overflow:hidden;white-space:nowrap;padding:8px 0;font-weight:800;direction:ltr}
+.ticker span{display:inline-block;padding-left:100%;animation:run 16s linear infinite}
+.ticker bdi{margin:0 24px}
+@keyframes run{to{transform:translateX(-100%)}}
+@media(prefers-reduced-motion:reduce){.cover img,.ticker span{animation:none}.ticker{white-space:normal}.ticker span{padding:0}}
+</style>
+</head>
+<body>
+<div id="admin"><main>
+  <h1>لوحة الأدمن</h1>
+  <section>
+    <h2>إضافة عصير</h2>
+    <input id="shop" list="names" placeholder="اسم المحل (جديد أو موجود)">
+    <datalist id="names"></datalist>
+    <input id="juice" placeholder="اسم العصير">
+    <input id="cat" list="cats" placeholder="القسم: فريش، سموزي، ميلك شيك…">
+    <datalist id="cats"><option value="عصائر فريش"><option value="سموزي"><option value="ميلك شيك"><option value="كوكتيلات"></datalist>
+    <input id="price" type="number" min="0" step="0.5" placeholder="السعر بالجنيه">
+    <label>صورة المنتج (اختياري)<input id="photo" type="file" accept="image/*"></label>
+    <button id="add">أضف العصير</button>
+    <small id="msg" role="status"></small>
+  </section>
+  <section>
+    <h2>خلفية المحل والعروض</h2>
+    <small>اكتب اسم المحل في الخانة اللي فوق الأول.</small>
+    <label>صورة الخلفية (بالعرض)<input id="cover" type="file" accept="image/*"></label>
+    <textarea id="offers" rows="3" placeholder="العروض، كل عرض في سطر"></textarea>
+    <button id="look">حفظ الخلفية والعروض</button>
+    <small id="msg2" role="status"></small>
+  </section>
+  <section>
+    <h2>النشر على الموقع</h2>
+    <input id="base" dir="ltr" placeholder="https://username.github.io/juice-menu/">
+    <small>اكتب رابط موقعك الحقيقي قبل طباعة الباركود.</small>
+    <button id="save">تحميل ملف المنيو data.json</button>
+    <small>بعد أي تعديل ارفع الملف ده على GitHub جنب index.html. الباركود ثابت ومش بيتغير.</small>
+  </section>
+  <div id="shops"></div>
+</main></div>
+<div id="menu" hidden></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const store = {
+  get(k){try{return localStorage.getItem(k)}catch(e){return null}},
+  set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}
+};
+const demo = [{id:'demo',name:'عصائر المانجو (تجريبي)',items:[['مانجو',35],['جوافة باللبن',30],['قصب',15]]}];
+const published = () => fetch('data.json?t='+Date.now()).then(r=>{if(!r.ok) throw 0;return r.json()});
+let shops;
+try{shops = JSON.parse(store.get('shops2'))}catch(e){}
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#'+c.charCodeAt(0)+';');
+const hosted = /^https?:$/.test(location.protocol) && location.hostname.endsWith('github.io');
+$('base').value = hosted ? location.href.split('#')[0] : (store.get('base') || '');
+const link = s => ($('base').value.trim() || 'https://username.github.io/juice-menu/') + '#m=' + s.id;
+
+const pic = src => /^data:image\/jpeg;base64,[\w+\/=]+$/.test(src||'') ? `<img src="${src}" alt="">` : '<span class="ph"></span>';
+const row = ([n,p,img],j,del) =>
+  `<div class="item">${pic(img)}<span>${esc(n)}</span><i></i><b>${esc(p)} ج</b>${del!==undefined?`<button class="del" data-shop="${del}" data-item="${j}">حذف</button>`:''}</div>`;
+const rows = (items, del) => {
+  const groups = new Map();
+  items.forEach((it,j)=>{const c=it[3]||'العصائر'; if(!groups.has(c)) groups.set(c,''); groups.set(c,groups.get(c)+row(it,j,del))});
+  return [...groups].map(([c,html])=>`<h3>${esc(c)}</h3>${html}`).join('');
+};
+
+// تصغير الصورة قبل الحفظ
+async function shrink(file,w=320,h=320){
+  const bmp = await createImageBitmap(file), k = Math.max(w/bmp.width,h/bmp.height);
+  const c = document.createElement('canvas'); c.width=w; c.height=h;
+  const x = c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,w,h);
+  x.drawImage(bmp,(w-bmp.width*k)/2,(h-bmp.height*k)/2,bmp.width*k,bmp.height*k);
+  return c.toDataURL('image/jpeg',.75);
+}
+
+function qrImage(url){
+  try{const q=qrcode(0,'L');q.addData(url);q.make();return q.createDataURL(5,16)}
+  catch(e){return null}
+}
+
+function render(){
+  if(!store.set('shops2', JSON.stringify(shops))) $('msg').textContent='المتصفح مش قادر يحفظ. حمّل data.json قبل ما تقفل الصفحة.';
+  $('names').innerHTML = shops.map(s=>`<option value="${esc(s.name)}">`).join('');
+  $('shops').innerHTML = shops.map((s,i)=>{
+    const img = qrImage(link(s));
+    return `<div class="shop"><h2>${esc(s.name)}</h2>${rows(s.items,i)}
+      <div class="qr">${img?`<img src="${img}" alt="باركود ${esc(s.name)}"><br>
+        <a href="${img}" download="qr-${i+1}.gif"><button>تحميل الباركود</button></a>`
+        :'<small>الباركود مش ظاهر: المنيو كبيرة جدًا أو مكتبة الباركود ما اتحملتش.</small><br>'}
+        <button data-view="${i}">معاينة صفحة الزبون</button>
+        <button class="del" data-shop="${i}">حذف المحل</button></div></div>`;
+  }).join('') || '<section>ضيف أول محل من الفورم اللي فوق.</section>';
+}
+
+function showMenu({name,items,cover,offers}, preview){
+  $('admin').hidden = true; $('menu').hidden = false;
+  const top = /^data:image\/jpeg;base64,[\w+\/=]+$/.test(cover||'') ? `<div class="cover"><img src="${cover}" alt=""></div>` : '';
+  const list = (offers||'').split('\n').filter(o=>o.trim()).map(o=>`<bdi>🔥 ${esc(o)}</bdi>`).join('');
+  $('menu').innerHTML = `${list?`<div class="ticker"><span>${list}</span></div>`:''}${top}<header><h1>${esc(name)}</h1>منيو العصائر</header><main><section>${rows(items)}</section>
+    ${preview?'<button id="back">رجوع للوحة الأدمن</button>':''}</main>`;
+  if(preview) $('back').onclick = () => {$('menu').hidden=true;$('admin').hidden=false};
+  scrollTo(0,0);
+}
+
+$('add').onclick = async () => {
+  const name=$('shop').value.trim(), juice=$('juice').value.trim(), price=$('price').value, cat=$('cat').value.trim(), file=$('photo').files[0];
+  if(!name || !juice || price==='' || price<0){$('msg').textContent='اكتب اسم المحل والعصير وسعر صحيح.';return}
+  let img;
+  if(file){try{img=await shrink(file)}catch(e){$('msg').textContent='الصورة دي مش بتفتح. جرب صورة JPG أو PNG.';return}}
+  let s = shops.find(x=>x.name===name);
+  if(!s) s=newShop(name);
+  const old = s.items.find(x=>x[0]===juice);
+  if(old){old[1]=+price; if(img) old[2]=img; if(cat) old[3]=cat} else s.items.push([juice,+price,img,cat]);
+  $('juice').value=$('price').value=$('photo').value=''; $('msg').textContent = old?'العصير اتعدل.':'العصير اتضاف.';
+  render();
+};
+const newShop = name => {const s={id:'m'+Date.now().toString(36),name,items:[]}; shops.push(s); return s};
+$('shop').onchange = () => {const s=shops.find(x=>x.name===$('shop').value.trim()); $('offers').value=s&&s.offers||''};
+$('look').onclick = async () => {
+  const name=$('shop').value.trim(), file=$('cover').files[0];
+  if(!name){$('msg2').textContent='اكتب اسم المحل الأول.';return}
+  let cover;
+  if(file){try{cover=await shrink(file,800,400)}catch(e){$('msg2').textContent='الصورة دي مش بتفتح. جرب JPG أو PNG.';return}}
+  const s = shops.find(x=>x.name===name) || newShop(name);
+  if(cover) s.cover=cover;
+  s.offers=$('offers').value; $('cover').value=''; $('msg2').textContent='اتحفظ.';
+  render();
+};
+$('save').onclick = () => {
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(shops)],{type:'application/json'}));
+  a.download='data.json'; a.click();
+};
+$('base').oninput = () => {store.set('base',$('base').value);render()};
+$('shops').onclick = e => {
+  const b=e.target.closest('button'); if(!b) return;
+  const {view,shop,item}=b.dataset;
+  if(view!==undefined) showMenu(shops[view], true);
+  else if(item!==undefined){shops[shop].items.splice(item,1);render()}
+  else if(shop!==undefined){
+    // ضغطتين للتأكيد
+    if(b.dataset.sure){shops.splice(shop,1);render()}
+    else{b.dataset.sure=1;b.textContent='اضغط تاني لتأكيد الحذف'}
+  }
+};
+
+async function route(){
+  if(location.hash.startsWith('#m=')){
+    $('admin').hidden=true; $('menu').hidden=false; $('menu').innerHTML='<main>بنحمّل المنيو…</main>';
+    try{
+      const s=(await published()).find(x=>x.id===location.hash.slice(3));
+      showMenu(s);
+    }catch(e){$('menu').innerHTML='<main>المنيو مش متاحة دلوقتي. اسأل المحل أو امسح الباركود تاني.</main>'}
+  }else{
+    if(!shops) shops = await published().catch(()=>demo);
+    $('menu').hidden=true; $('admin').hidden=false; render();
+  }
+}
+onhashchange = route;
+route();
+</script>
+</body>
+</html>
