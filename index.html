@@ -69,8 +69,10 @@ h3{margin:14px 0 6px;font-weight:800}
     <h2>النشر على الموقع</h2>
     <input id="base" dir="ltr" placeholder="https://username.github.io/juice-menu/">
     <small>اكتب رابط موقعك الحقيقي قبل طباعة الباركود.</small>
-    <button id="save">تحميل ملف المنيو data.json</button>
-    <small>بعد أي تعديل ارفع الملف ده على GitHub جنب index.html. الباركود ثابت ومش بيتغير.</small>
+    <input id="token" type="password" dir="ltr" placeholder="مفتاح GitHub (مرة واحدة بس)">
+    <button id="connect">تفعيل النشر التلقائي</button>
+    <small id="pub" role="status"></small>
+    <button id="save">تحميل نسخة احتياطية</button>
   </section>
   <div id="shops"></div>
 </main></div>
@@ -148,7 +150,7 @@ $('add').onclick = async () => {
   const old = s.items.find(x=>x[0]===juice);
   if(old){old[1]=+price; if(img) old[2]=img; if(cat) old[3]=cat} else s.items.push([juice,+price,img,cat]);
   $('juice').value=$('price').value=$('photo').value=''; $('msg').textContent = old?'العصير اتعدل.':'العصير اتضاف.';
-  render();
+  changed();
 };
 const newShop = name => {const s={id:'m'+Date.now().toString(36),name,items:[]}; shops.push(s); return s};
 $('shop').onchange = () => {const s=shops.find(x=>x.name===$('shop').value.trim()); $('offers').value=s&&s.offers||''};
@@ -160,7 +162,7 @@ $('look').onclick = async () => {
   const s = shops.find(x=>x.name===name) || newShop(name);
   if(cover) s.cover=cover;
   s.offers=$('offers').value; $('cover').value=''; $('msg2').textContent='اتحفظ.';
-  render();
+  changed();
 };
 $('save').onclick = () => {
   const a=document.createElement('a');
@@ -172,12 +174,51 @@ $('shops').onclick = e => {
   const b=e.target.closest('button'); if(!b) return;
   const {view,shop,item}=b.dataset;
   if(view!==undefined) showMenu(shops[view], true);
-  else if(item!==undefined){shops[shop].items.splice(item,1);render()}
+  else if(item!==undefined){shops[shop].items.splice(item,1);changed()}
   else if(shop!==undefined){
     // ضغطتين للتأكيد
-    if(b.dataset.sure){shops.splice(shop,1);render()}
+    if(b.dataset.sure){shops.splice(shop,1);changed()}
     else{b.dataset.sure=1;b.textContent='اضغط تاني لتأكيد الحذف'}
   }
+};
+
+// النشر التلقائي على GitHub: المفتاح بيتحفظ على متصفح الأدمن بس
+const api = () => `https://api.github.com/repos/${location.hostname.split('.')[0]}/${location.pathname.split('/')[1]}/contents/data.json`;
+const gh = (opt={}, accept='application/vnd.github+json') => fetch(api(), {...opt, cache:'no-store',
+  headers:{Authorization:'Bearer '+store.get('token'), Accept:accept}});
+const say = t => $('pub').textContent = t;
+const b64 = text => new Promise(done=>{const r=new FileReader();r.onload=()=>done(r.result.split(',')[1]);r.readAsDataURL(new Blob([text]))});
+
+let queue = Promise.resolve();
+function publish(){
+  if(!store.get('token')){say('النشر التلقائي مش متفعل، التعديل محفوظ على الجهاز ده بس.');return}
+  queue = queue.then(async()=>{
+    say('بينشر…');
+    const text = JSON.stringify(shops);
+    const old = await gh();
+    if(!old.ok && old.status!==404) throw old.status;
+    const sha = old.ok ? (await old.json()).sha : undefined;
+    const res = await gh({method:'PUT', body:JSON.stringify({message:'تحديث المنيو', content:await b64(text), sha})});
+    if(!res.ok) throw res.status;
+    if(text===JSON.stringify(shops)) store.set('dirty','0');
+    say('اتنشر ✔ هيظهر للزبون خلال دقيقة أو اتنين.');
+  }).catch(e=>say(`النشر فشل (${e}). اتأكد من النت ومن المفتاح وصلاحياته، واضغط الزرار تاني.`));
+}
+const changed = () => {store.set('dirty','1'); render(); publish()};
+
+// لو مفيش تعديلات معلقة، هات آخر نسخة منشورة
+async function pull(){
+  try{
+    const r = await gh({}, 'application/vnd.github.raw+json');
+    if(r.ok){shops = await r.json(); render()}
+  }catch(e){}
+}
+$('connect').onclick = async () => {
+  const t=$('token').value.trim() || store.get('token');
+  if(!t){say('الزق المفتاح الأول.');return}
+  store.set('token',t); $('token').value='';
+  if(store.get('dirty')==='0') await pull();
+  publish();
 };
 
 async function route(){
@@ -190,6 +231,7 @@ async function route(){
   }else{
     if(!shops) shops = await published().catch(()=>demo);
     $('menu').hidden=true; $('admin').hidden=false; render();
+    if(store.get('token') && store.get('dirty')==='0') await pull();
   }
 }
 onhashchange = route;
